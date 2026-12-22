@@ -1,9 +1,12 @@
-name: Construire l'APK Android
+name: Construire et publier KoryCraft APK
 
 on:
   workflow_dispatch:
   push:
     branches: [ main ]
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -27,9 +30,23 @@ jobs:
       - name: Construire l'APK debug
         working-directory: android
         run: ./gradlew assembleDebug
+      - name: Préparer l'APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk KoryCraft.apk
       - name: Publier l'APK en artefact
         uses: actions/upload-artifact@v4
         with:
-          name: KorixCraft-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: KoryCraft-APK
+          path: KoryCraft.apk
           if-no-files-found: error
+      - name: Créer ou mettre à jour la dernière Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: KoryCraft - Build #${{ github.run_number }}
+          body: |
+            APK Android générée automatiquement depuis la branche main.
+
+            Cette release correspond à la compilation #${{ github.run_number }}.
+          files: KoryCraft.apk
+          make_latest: true
+          fail_on_unmatched_files: true
