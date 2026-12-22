@@ -1,0 +1,16 @@
+{
+  "name": "korixcraft",
+  "version": "1.0.0",
+  "private": true,
+  "description": "KorixCraft - jeu sandbox HTML jouable sur Android",
+  "scripts": {
+    "build": "echo 'Les fichiers web sont dans www/'"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/core": "^7.4.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3"
+  }
+}

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>KorixCraft — Sandbox</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#17202a;color:#f4f6f7;font:15px system-ui;overflow:hidden}
+header{height:48px;background:#263746;display:flex;align-items:center;justify-content:space-between;padding:0 12px}
+#game{display:block;width:100vw;height:calc(100dvh - 168px);image-rendering:pixelated;touch-action:none;background:#6da9c5}
+#panel{height:120px;background:#202d39;padding:8px;display:flex;flex-direction:column;gap:7px}
+#hotbar{display:flex;gap:5px;justify-content:center;flex-wrap:wrap}
+.slot{border:2px solid #718096;border-radius:6px;padding:7px 9px;background:#34495e;min-width:54px;text-align:center;font-size:12px}
+.slot.active{border-color:#f1c40f;background:#52677a}
+button,.filebtn{background:#2874a6;color:white;border:0;border-radius:7px;padding:8px 11px;font-weight:600}
+#actions{display:flex;justify-content:center;gap:7px;align-items:center;flex-wrap:wrap}
+#hint{font-size:11px;color:#cbd5e0;text-align:center}
+#toast{position:fixed;top:56px;left:50%;transform:translateX(-50%);background:#111d;padding:8px 12px;border-radius:8px;display:none;z-index:4}
+#modfile{display:none}
+@media(min-width:700px){#game{height:calc(100dvh - 145px)}#panel{height:97px}}
+</style></head>
+<body>
+<header><strong>⛏️ KorixCraft</strong><span id="stats">Jour 1 · Vie 100</span><button id="help">Aide</button></header>
+<canvas id="game"></canvas><div id="toast"></div>
+<section id="panel"><div id="hotbar"></div><div id="actions">
+<button id="mine">⛏ Miner</button><button id="place">🧱 Placer</button>
+<label class="filebtn" for="modfile">＋ Charger un mod</label><input id="modfile" type="file" accept=".js,text/javascript">
+<button id="save">Sauver</button><button id="reset">Nouveau monde</button></div>
+<div id="hint">Touchez une case pour la sélectionner · Miner / Placer · clavier : clic gauche / droit, 1–6</div></section>
+<script>
+(()=>{'use strict';
+const c=document.getElementById('game'),ctx=c.getContext('2d'),toastEl=document.getElementById('toast');
+const TILE=32,W=70,H=70, names=['Herbe','Terre','Pierre','Bois','Sable','Eau'], colors=['#65a84e','#9a6a43','#858b91','#8b5a2b','#d9c27a','#398bc0'];
+let world=[],px=35,py=35,selected=0,action='mine',inventory=[0,12,8,5,0,0],day=1,health=100,mods=[],selectedTile=null;
+function say(s){toastEl.textContent=s;toastEl.style.display='block';clearTimeout(say.t);say.t=setTimeout(()=>toastEl.style.display='none',2200)}
+function gen(){world=Array.from({length:H},(_,y)=>Array.from({length:W},(_,x)=>{let n=Math.sin(x*.31)*Math.cos(y*.27)+Math.sin((x+y)*.13);return n>.75?5:n>.45?4:n<-.45?2:n<-.1?1:0}));for(let y=py-2;y<=py+2;y++)for(let x=px-2;x<=px+2;x++)if(world[y]?.[x]!==undefined)world[y][x]=0;day=1;health=100;inventory=[0,12,8,5,0,0];draw()}
+function resize(){let d=devicePixelRatio||1,r=c.getBoundingClientRect();c.width=Math.floor(r.width*d);c.height=Math.floor(r.height*d);ctx.setTransform(d,0,0,d,0,0);draw()}
+function draw(){let r=c.getBoundingClientRect(),tw=32,cols=Math.ceil(r.width/tw)+2,rows=Math.ceil(r.height/tw)+2,sx=Math.max(0,Math.min(W-cols,px-Math.floor(cols/2))),sy=Math.max(0,Math.min(H-rows,py-Math.floor(rows/2)));ctx.clearRect(0,0,r.width,r.height);
+for(let yy=0;yy<rows;yy++)for(let xx=0;xx<cols;xx++){let x=sx+xx,y=sy+yy;if(!world[y]||world[y][x]===undefined)continue;let t=world[y][x];ctx.fillStyle=colors[t];ctx.fillRect(xx*tw,yy*tw,tw,tw);ctx.strokeStyle='#0002';ctx.strokeRect(xx*tw,yy*tw,tw,tw);if(t===0){ctx.fillStyle='#ffffff20';ctx.fillRect(xx*tw+5,yy*tw+7,3,3)}}
+let cx=(px-sx)*tw,cy=(py-sy)*tw;ctx.fillStyle='#f7d794';ctx.fillRect(cx+8,cy+5,16,23);ctx.fillStyle='#34495e';ctx.fillRect(cx+8,cy+19,16,9);ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.strokeRect(cx+1,cy+1,30,30);
+if(selectedTile){ctx.strokeStyle='#ffe66d';ctx.lineWidth=3;ctx.strokeRect((selectedTile.x-sx)*tw+2,(selectedTile.y-sy)*tw+2,28,28)}
+document.getElementById('stats').textContent=`Jour ${day} · Vie ${health} · X ${px} Y ${py}`}
+function hud(){document.getElementById('hotbar').innerHTML=names.map((n,i)=>`<div class="slot ${i===selected?'active':''}" data-i="${i}">${['🌿','🟫','🪨','🪵','🏖️','💧'][i]} ${n}<br>${inventory[i]}</div>`).join('');document.querySelectorAll('.slot').forEach(el=>el.onclick=()=>{selected=+el.dataset.i;hud()})}
+function target(x,y){if(Math.abs(x-px)+Math.abs(y-py)>5){say('Trop loin !');return}selectedTile={x,y};draw()}
+function mine(){if(!selectedTile)return say('Sélectionnez une case.');let {x,y}=selectedTile,t=world[y]?.[x];if(t===undefined)return;if(t===0)return say('Cette case est déjà vide.');inventory[t]++;world[y][x]=0;selectedTile=null;day++;hud();draw();mods.forEach(m=>m.onMine?.({x,y,block:names[t],game:api}))}
+function place(){if(!selectedTile)return say('Sélectionnez une case.');let {x,y}=selectedTile;if(world[y][x]!==0)return say('La case est occupée.');if(inventory[selected]<=0)return say('Pas assez de ressources.');if(Math.abs(x-px)+Math.abs(y-py)<1)return say('Impossible de construire sur vous.');world[y][x]=selected;inventory[selected]--;selectedTile=null;hud();draw();mods.forEach(m=>m.onPlace?.({x,y,block:names[selected],game:api}))}
+function move(dx,dy){let x=Math.max(0,Math.min(W-1,px+dx)),y=Math.max(0,Math.min(H-1,py+dy));if(world[y][x]===5)return say('L’eau bloque le passage.');px=x;py=y;draw()}
+c.addEventListener('pointerdown',e=>{let r=c.getBoundingClientRect(),tw=32,cols=Math.ceil(r.width/tw)+2,rows=Math.ceil(r.height/tw)+2,sx=Math.max(0,Math.min(W-cols,px-Math.floor(cols/2))),sy=Math.max(0,Math.min(H-rows,py-Math.floor(rows/2)));target(sx+Math.floor((e.clientX-r.left)/tw),sy+Math.floor((e.clientY-r.top)/tw))});
+document.getElementById('mine').onclick=mine;document.getElementById('place').onclick=place;
+document.getElementById('help').onclick=()=>say('Explorez, minez les blocs puis placez-les. Chargez des mods JavaScript compatibles via le bouton +.');
+document.getElementById('reset').onclick=()=>{if(confirm('Créer un nouveau monde ? La sauvegarde actuelle sera remplacée.')){px=35;py=35;gen();hud();say('Nouveau monde créé !')}};
+document.getElementById('save').onclick=()=>{let data={world,px,py,inventory,day,health};let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download='korixcraft-save.json';a.click();URL.revokeObjectURL(a.href);say('Sauvegarde exportée.')};
+document.getElementById('modfile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let code=await f.text(),blob=new Blob([code],{type:'text/javascript'}),url=URL.createObjectURL(blob),mod=await import(url);URL.revokeObjectURL(url);if(typeof mod.activate!=='function')throw Error('Le mod doit exporter activate(api).');mod.activate(api);mods.push(mod);say('Mod chargé : '+(mod.name||f.name))}catch(err){say('Erreur du mod : '+err.message)}e.target.value=''};
+const api={version:'1.0',blocks:names,notify:say,getPlayer:()=>({x:px,y:py}),getBlock:(x,y)=>world[y]?.[x]===undefined?null:names[world[y][x]],addItem:(block,n=1)=>{let i=names.indexOf(block);if(i<0)throw Error('Bloc inconnu');inventory[i]+=n;hud()},on:(event,fn)=>{if(event==='mine')mods.push({onMine:fn});if(event==='place')mods.push({onPlace:fn})},registerBlock:(name,color)=>{if(!name||!/^#[0-9a-f]{6}$/i.test(color))throw Error('Nom/couleur invalide');names.push(name);colors.push(color);inventory.push(0);hud()},say:say};
+window.KorixCraft=api;
+window.addEventListener('keydown',e=>{if(['ArrowUp','w'].includes(e.key))move(0,-1);if(['ArrowDown','s'].includes(e.key))move(0,1);if(['ArrowLeft','a'].includes(e.key))move(-1,0);if(['ArrowRight','d'].includes(e.key))move(1,0);if(/^[1-9]$/.test(e.key)){selected=+e.key-1;hud()}});
+gen();hud();resize();window.addEventListener('resize',resize);
+})();
+</script></body></html>
