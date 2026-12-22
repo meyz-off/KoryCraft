@@ -1,58 +1,68 @@
 <!doctype html>
 <html lang="fr">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>KorixCraft — Sandbox</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>KoryCraft 3D</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#17202a;color:#f4f6f7;font:15px system-ui;overflow:hidden}
-header{height:48px;background:#263746;display:flex;align-items:center;justify-content:space-between;padding:0 12px}
-#game{display:block;width:100vw;height:calc(100dvh - 168px);image-rendering:pixelated;touch-action:none;background:#6da9c5}
-#panel{height:120px;background:#202d39;padding:8px;display:flex;flex-direction:column;gap:7px}
-#hotbar{display:flex;gap:5px;justify-content:center;flex-wrap:wrap}
-.slot{border:2px solid #718096;border-radius:6px;padding:7px 9px;background:#34495e;min-width:54px;text-align:center;font-size:12px}
-.slot.active{border-color:#f1c40f;background:#52677a}
-button,.filebtn{background:#2874a6;color:white;border:0;border-radius:7px;padding:8px 11px;font-weight:600}
-#actions{display:flex;justify-content:center;gap:7px;align-items:center;flex-wrap:wrap}
-#hint{font-size:11px;color:#cbd5e0;text-align:center}
-#toast{position:fixed;top:56px;left:50%;transform:translateX(-50%);background:#111d;padding:8px 12px;border-radius:8px;display:none;z-index:4}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#87c8ed;color:#fff;font:14px system-ui;touch-action:none}
+#view{position:fixed;inset:48px 0 142px;display:block}
+header{height:48px;position:fixed;top:0;left:0;right:0;z-index:3;background:#203448eF;display:flex;align-items:center;justify-content:space-between;padding:0 12px}
+#panel{position:fixed;bottom:0;left:0;right:0;z-index:3;min-height:142px;background:#172635f2;padding:8px;display:flex;flex-direction:column;gap:7px}
+#hotbar,#actions{display:flex;gap:5px;justify-content:center;align-items:center;flex-wrap:wrap}
+.slot,button,.filebtn{border:1px solid #718096;border-radius:7px;padding:8px;background:#34495e;color:white;font-weight:600;font-size:12px}
+.slot.active{border:2px solid #ffe66d;background:#52677a}
+button:active{background:#52718b}#hint{text-align:center;font-size:11px;color:#d7e2eb}
+#toast{position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:5;background:#102030eF;padding:9px 13px;border-radius:8px;display:none}
 #modfile{display:none}
-@media(min-width:700px){#game{height:calc(100dvh - 145px)}#panel{height:97px}}
-</style></head>
+#controls{position:fixed;bottom:158px;left:12px;z-index:2;display:grid;grid-template-columns:42px 42px 42px;grid-template-rows:42px 42px;gap:4px}
+#controls button{font-size:18px;padding:0;background:#172635bb;touch-action:none}
+#up{grid-column:2}#left{grid-column:1;grid-row:2}#down{grid-column:2;grid-row:2}#right{grid-column:3;grid-row:2}
+#look{position:fixed;right:12px;bottom:166px;z-index:2;background:#172635bb;border-radius:50%;width:92px;height:92px;display:grid;place-items:center;font-size:11px;text-align:center;pointer-events:none}
+@media(min-width:700px){#view{bottom:112px}#panel{min-height:112px}#controls{bottom:125px}#look{bottom:130px}}
+</style>
+</head>
 <body>
-<header><strong>⛏️ KorixCraft</strong><span id="stats">Jour 1 · Vie 100</span><button id="help">Aide</button></header>
-<canvas id="game"></canvas><div id="toast"></div>
-<section id="panel"><div id="hotbar"></div><div id="actions">
-<button id="mine">⛏ Miner</button><button id="place">🧱 Placer</button>
-<label class="filebtn" for="modfile">＋ Charger un mod</label><input id="modfile" type="file" accept=".js,text/javascript">
-<button id="save">Sauver</button><button id="reset">Nouveau monde</button></div>
-<div id="hint">Touchez une case pour la sélectionner · Miner / Placer · clavier : clic gauche / droit, 1–6</div></section>
+<header><strong>⛏️ KoryCraft 3D</strong><span id="stats">Jour 1 · Vie 100</span><button id="help">Aide</button></header>
+<div id="view"></div><div id="toast"></div>
+<div id="controls"><button id="up">▲</button><button id="left">◀</button><button id="down">▼</button><button id="right">▶</button></div><div id="look">Glisser à droite<br>pour regarder</div>
+<section id="panel"><div id="hotbar"></div><div id="actions"><button id="mine">⛏ Miner</button><button id="place">🧱 Placer</button><label class="filebtn" for="modfile">＋ Mod</label><input id="modfile" type="file" accept=".js,text/javascript"><button id="save">Sauver</button><button id="reset">Nouveau monde</button></div><div id="hint">Joystick pour bouger · glisser à droite pour regarder · Miner / Placer · clavier WASD</div></section>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
 (()=>{'use strict';
-const c=document.getElementById('game'),ctx=c.getContext('2d'),toastEl=document.getElementById('toast');
-const TILE=32,W=70,H=70, names=['Herbe','Terre','Pierre','Bois','Sable','Eau'], colors=['#65a84e','#9a6a43','#858b91','#8b5a2b','#d9c27a','#398bc0'];
-let world=[],px=35,py=35,selected=0,action='mine',inventory=[0,12,8,5,0,0],day=1,health=100,mods=[],selectedTile=null;
+const root=document.getElementById('view'),toastEl=document.getElementById('toast');
+if(!window.THREE){root.innerHTML='<p style="padding:20px">Impossible de charger le moteur 3D. Vérifie ta connexion Internet puis recharge le jeu.</p>';return}
+const THREE=window.THREE,scene=new THREE.Scene();scene.background=new THREE.Color(0x87c8ed);scene.fog=new THREE.Fog(0x87c8ed,13,34);
+const camera=new THREE.PerspectiveCamera(70,1,.1,100);const renderer=new THREE.WebGLRenderer({antialias:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.shadowMap.enabled=true;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x65734d,2));const sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(8,15,7);sun.castShadow=true;scene.add(sun);
+const mats={Herbe:0x65a84e,Terre:0x9a6a43,Pierre:0x858b91,Bois:0x8b5a2b,Sable:0xd9c27a,Eau:0x398bc0};const labels=Object.keys(mats),emoji=['🌿','🟫','🪨','🪵','🏖️','💧'];let inventory=[0,12,8,5,0,0],selected=0,day=1,health=100,mods=[],blocks=new Map(),target=null;
+const geo=new THREE.BoxGeometry(1,1,1),materials={};for(const n of labels)materials[n]=new THREE.MeshLambertMaterial({color:mats[n]});
+const key=(x,y,z)=>x+','+y+','+z;
 function say(s){toastEl.textContent=s;toastEl.style.display='block';clearTimeout(say.t);say.t=setTimeout(()=>toastEl.style.display='none',2200)}
-function gen(){world=Array.from({length:H},(_,y)=>Array.from({length:W},(_,x)=>{let n=Math.sin(x*.31)*Math.cos(y*.27)+Math.sin((x+y)*.13);return n>.75?5:n>.45?4:n<-.45?2:n<-.1?1:0}));for(let y=py-2;y<=py+2;y++)for(let x=px-2;x<=px+2;x++)if(world[y]?.[x]!==undefined)world[y][x]=0;day=1;health=100;inventory=[0,12,8,5,0,0];draw()}
-function resize(){let d=devicePixelRatio||1,r=c.getBoundingClientRect();c.width=Math.floor(r.width*d);c.height=Math.floor(r.height*d);ctx.setTransform(d,0,0,d,0,0);draw()}
-function draw(){let r=c.getBoundingClientRect(),tw=32,cols=Math.ceil(r.width/tw)+2,rows=Math.ceil(r.height/tw)+2,sx=Math.max(0,Math.min(W-cols,px-Math.floor(cols/2))),sy=Math.max(0,Math.min(H-rows,py-Math.floor(rows/2)));ctx.clearRect(0,0,r.width,r.height);
-for(let yy=0;yy<rows;yy++)for(let xx=0;xx<cols;xx++){let x=sx+xx,y=sy+yy;if(!world[y]||world[y][x]===undefined)continue;let t=world[y][x];ctx.fillStyle=colors[t];ctx.fillRect(xx*tw,yy*tw,tw,tw);ctx.strokeStyle='#0002';ctx.strokeRect(xx*tw,yy*tw,tw,tw);if(t===0){ctx.fillStyle='#ffffff20';ctx.fillRect(xx*tw+5,yy*tw+7,3,3)}}
-let cx=(px-sx)*tw,cy=(py-sy)*tw;ctx.fillStyle='#f7d794';ctx.fillRect(cx+8,cy+5,16,23);ctx.fillStyle='#34495e';ctx.fillRect(cx+8,cy+19,16,9);ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.strokeRect(cx+1,cy+1,30,30);
-if(selectedTile){ctx.strokeStyle='#ffe66d';ctx.lineWidth=3;ctx.strokeRect((selectedTile.x-sx)*tw+2,(selectedTile.y-sy)*tw+2,28,28)}
-document.getElementById('stats').textContent=`Jour ${day} · Vie ${health} · X ${px} Y ${py}`}
-function hud(){document.getElementById('hotbar').innerHTML=names.map((n,i)=>`<div class="slot ${i===selected?'active':''}" data-i="${i}">${['🌿','🟫','🪨','🪵','🏖️','💧'][i]} ${n}<br>${inventory[i]}</div>`).join('');document.querySelectorAll('.slot').forEach(el=>el.onclick=()=>{selected=+el.dataset.i;hud()})}
-function target(x,y){if(Math.abs(x-px)+Math.abs(y-py)>5){say('Trop loin !');return}selectedTile={x,y};draw()}
-function mine(){if(!selectedTile)return say('Sélectionnez une case.');let {x,y}=selectedTile,t=world[y]?.[x];if(t===undefined)return;if(t===0)return say('Cette case est déjà vide.');inventory[t]++;world[y][x]=0;selectedTile=null;day++;hud();draw();mods.forEach(m=>m.onMine?.({x,y,block:names[t],game:api}))}
-function place(){if(!selectedTile)return say('Sélectionnez une case.');let {x,y}=selectedTile;if(world[y][x]!==0)return say('La case est occupée.');if(inventory[selected]<=0)return say('Pas assez de ressources.');if(Math.abs(x-px)+Math.abs(y-py)<1)return say('Impossible de construire sur vous.');world[y][x]=selected;inventory[selected]--;selectedTile=null;hud();draw();mods.forEach(m=>m.onPlace?.({x,y,block:names[selected],game:api}))}
-function move(dx,dy){let x=Math.max(0,Math.min(W-1,px+dx)),y=Math.max(0,Math.min(H-1,py+dy));if(world[y][x]===5)return say('L’eau bloque le passage.');px=x;py=y;draw()}
-c.addEventListener('pointerdown',e=>{let r=c.getBoundingClientRect(),tw=32,cols=Math.ceil(r.width/tw)+2,rows=Math.ceil(r.height/tw)+2,sx=Math.max(0,Math.min(W-cols,px-Math.floor(cols/2))),sy=Math.max(0,Math.min(H-rows,py-Math.floor(rows/2)));target(sx+Math.floor((e.clientX-r.left)/tw),sy+Math.floor((e.clientY-r.top)/tw))});
-document.getElementById('mine').onclick=mine;document.getElementById('place').onclick=place;
-document.getElementById('help').onclick=()=>say('Explorez, minez les blocs puis placez-les. Chargez des mods JavaScript compatibles via le bouton +.');
-document.getElementById('reset').onclick=()=>{if(confirm('Créer un nouveau monde ? La sauvegarde actuelle sera remplacée.')){px=35;py=35;gen();hud();say('Nouveau monde créé !')}};
-document.getElementById('save').onclick=()=>{let data={world,px,py,inventory,day,health};let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download='korixcraft-save.json';a.click();URL.revokeObjectURL(a.href);say('Sauvegarde exportée.')};
-document.getElementById('modfile').onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let code=await f.text(),blob=new Blob([code],{type:'text/javascript'}),url=URL.createObjectURL(blob),mod=await import(url);URL.revokeObjectURL(url);if(typeof mod.activate!=='function')throw Error('Le mod doit exporter activate(api).');mod.activate(api);mods.push(mod);say('Mod chargé : '+(mod.name||f.name))}catch(err){say('Erreur du mod : '+err.message)}e.target.value=''};
-const api={version:'1.0',blocks:names,notify:say,getPlayer:()=>({x:px,y:py}),getBlock:(x,y)=>world[y]?.[x]===undefined?null:names[world[y][x]],addItem:(block,n=1)=>{let i=names.indexOf(block);if(i<0)throw Error('Bloc inconnu');inventory[i]+=n;hud()},on:(event,fn)=>{if(event==='mine')mods.push({onMine:fn});if(event==='place')mods.push({onPlace:fn})},registerBlock:(name,color)=>{if(!name||!/^#[0-9a-f]{6}$/i.test(color))throw Error('Nom/couleur invalide');names.push(name);colors.push(color);inventory.push(0);hud()},say:say};
-window.KorixCraft=api;
-window.addEventListener('keydown',e=>{if(['ArrowUp','w'].includes(e.key))move(0,-1);if(['ArrowDown','s'].includes(e.key))move(0,1);if(['ArrowLeft','a'].includes(e.key))move(-1,0);if(['ArrowRight','d'].includes(e.key))move(1,0);if(/^[1-9]$/.test(e.key)){selected=+e.key-1;hud()}});
-gen();hud();resize();window.addEventListener('resize',resize);
+function addBlock(x,y,z,type){const mat=materials[type]||new THREE.MeshLambertMaterial({color:0xffffff});const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;m.userData={x,y,z,type};scene.add(m);blocks.set(key(x,y,z),m);return m}
+function removeBlock(x,y,z){const k=key(x,y,z),m=blocks.get(k);if(m){scene.remove(m);m.geometry.dispose();blocks.delete(k)}}
+function gen(){for(const m of blocks.values())scene.remove(m);blocks.clear();for(let x=-12;x<=12;x++)for(let z=-12;z<=12;z++){let h=Math.floor(1.3+Math.sin(x*.45)*.7+Math.cos(z*.37)*.7);for(let y=0;y<=h;y++)addBlock(x,y,z,y===h?'Herbe':y===h-1?'Terre':'Pierre');if((x*x+z*z)>35&&Math.sin(x*12.3+z*4.1)>.96)addBlock(x,h+1,z,'Bois')}inventory=[0,12,8,5,0,0];day=1;health=100;player.position.set(0,4,0);say('Nouveau monde 3D !');hud()}
+const player=new THREE.Object3D();scene.add(player);player.position.set(0,4,0);let yaw=0,pitch=-.12,velocity=0;
+function cameraUpdate(){const distance=5;camera.position.set(player.position.x-Math.sin(yaw)*distance,player.position.y+2.2-pitch*3,player.position.z-Math.cos(yaw)*distance);camera.lookAt(player.position.x,player.position.y+1.1,player.position.z)}
+function resize(){const w=root.clientWidth,h=root.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)}
+function hud(){document.getElementById('hotbar').innerHTML=labels.map((n,i)=>'<div class="slot '+(i===selected?'active':'')+'" data-i="'+i+'">'+emoji[i]+' '+n+' '+inventory[i]+'</div>').join('');document.querySelectorAll('.slot').forEach(el=>el.onclick=()=>{selected=+el.dataset.i;hud()});document.getElementById('stats').textContent='Jour '+day+' · Vie '+health}
+const ray=new THREE.Raycaster(),center=new THREE.Vector2(0,0);
+function pick(){ray.setFromCamera(center,camera);const hits=ray.intersectObjects([...blocks.values()]);target=hits.length?hits[0].object:null;return target}
+function mine(){const m=pick();if(!m)return say('Aucun bloc visé.');const {x,y,z,type}=m.userData;inventory[labels.indexOf(type)]++;removeBlock(x,y,z);day++;hud();mods.forEach(mod=>mod.onMine?.({x,y,z,block:type,game:api}))}
+function place(){const m=pick();if(!m)return say('Vise une face de bloc.');if(inventory[selected]<=0)return say('Pas assez de ressources.');const n=m.userData,normal=ray.ray.direction.clone();const face=ray.intersectObject(m)[0]?.face;if(!face)return;const worldNormal=face.normal.clone().transformDirection(m.matrixWorld);const p=m.position.clone().add(worldNormal);if(p.distanceTo(player.position)<1.4)return say('Trop près du joueur.');addBlock(Math.round(p.x),Math.round(p.y),Math.round(p.z),labels[selected]);inventory[selected]--;hud();mods.forEach(mod=>mod.onPlace?.({x:p.x,y:p.y,z:p.z,block:labels[selected],game:api}))}
+function move(dx,dz){const nx=player.position.x+dx,nz=player.position.z+dz;if(!blocks.has(key(Math.round(nx),1,Math.round(nz)))&&!blocks.has(key(Math.round(nx),2,Math.round(nz)))){player.position.x=nx;player.position.z=nz}}
+const held=new Set();function bindMove(id,dx,dz){const b=document.getElementById(id);b.addEventListener('pointerdown',e=>{e.preventDefault();held.add(id);b.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>held.delete(id)))}
+bindMove('up',0,-1);bindMove('down',0,1);bindMove('left',-1,0);bindMove('right',1,0);
+let lookId=null,lastX=0,lastY=0;renderer.domElement.addEventListener('pointerdown',e=>{if(e.clientX<innerWidth*.42)return;lookId=e.pointerId;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerId!==lookId)return;yaw-=(e.clientX-lastX)*.006;pitch=Math.max(-.6,Math.min(.6,pitch+(e.clientY-lastY)*.003));lastX=e.clientX;lastY=e.clientY});renderer.domElement.addEventListener('pointerup',e=>{if(e.pointerId===lookId)lookId=null});
+document.getElementById('mine').onclick=mine;document.getElementById('place').onclick=place;document.getElementById('help').onclick=()=>say('Explore le monde 3D. Déplace-toi avec les flèches, regarde en glissant sur la scène, puis mine ou place les blocs.');
+document.getElementById('reset').onclick=()=>{if(confirm('Créer un nouveau monde ?'))gen()};
+document.getElementById('save').onclick=()=>{const data={version:2,inventory,day,health,blocks:[...blocks.values()].map(m=>m.userData)};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download='korycraft-3d-save.json';a.click();URL.revokeObjectURL(a.href);say('Sauvegarde exportée.')};
+document.getElementById('modfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const url=URL.createObjectURL(new Blob([await f.text()],{type:'text/javascript'}));const mod=await import(url);URL.revokeObjectURL(url);if(typeof mod.activate!=='function')throw Error('Le mod doit exporter activate(api).');mod.activate(api);mods.push(mod);say('Mod chargé : '+(mod.name||f.name))}catch(err){say('Erreur mod : '+err.message)}e.target.value=''};
+const api={version:'2.0-3D',blocks:labels,notify:say,getPlayer:()=>({x:player.position.x,y:player.position.y,z:player.position.z}),getBlock:(x,y,z)=>blocks.get(key(x,y,z))?.userData.type||null,addItem:(name,n=1)=>{const i=labels.indexOf(name);if(i<0)throw Error('Bloc inconnu');inventory[i]+=n;hud()},registerBlock:(name,color)=>{if(!/^#[0-9a-f]{6}$/i.test(color))throw Error('Couleur invalide');labels.push(name);materials[name]=new THREE.MeshLambertMaterial({color});inventory.push(0);hud()},addBlock:(x,y,z,name)=>addBlock(x,y,z,name),on:(event,fn)=>{if(event==='mine')mods.push({onMine:fn});if(event==='place')mods.push({onPlace:fn})}};
+window.KoryCraft=api;window.KorixCraft=api;
+window.addEventListener('keydown',e=>{if(e.key==='1'||e.key==='2'||e.key==='3'||e.key==='4'||e.key==='5'||e.key==='6'){selected=+e.key-1;hud()}if(e.key==='w'||e.key==='ArrowUp')held.add('up');if(e.key==='s'||e.key==='ArrowDown')held.add('down');if(e.key==='a'||e.key==='ArrowLeft')held.add('left');if(e.key==='d'||e.key==='ArrowRight')held.add('right')});
+window.addEventListener('keyup',e=>{if(['w','ArrowUp'].includes(e.key))held.delete('up');if(['s','ArrowDown'].includes(e.key))held.delete('down');if(['a','ArrowLeft'].includes(e.key))held.delete('left');if(['d','ArrowRight'].includes(e.key))held.delete('right')});
+function loop(){requestAnimationFrame(loop);let dx=0,dz=0;if(held.has('up'))dz-=.075;if(held.has('down'))dz+=.075;if(held.has('left'))dx-=.075;if(held.has('right'))dx+=.075;const sin=Math.sin(yaw),cos=Math.cos(yaw);move(dx*cos+dz*sin, -dx*sin+dz*cos);cameraUpdate();renderer.render(scene,camera)}
+gen();resize();window.addEventListener('resize',resize);loop();
 })();
 </script></body></html>
